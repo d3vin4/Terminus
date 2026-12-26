@@ -2,6 +2,35 @@
 
 #import <UIKit/UIKit.h>
 #import <sys/sysctl.h>
+#import <pthread.h>
+
+static pthread_mutex_t gLiveLogLock = PTHREAD_MUTEX_INITIALIZER;
+
+static void LiveLogWrite(NSString *line)
+{
+    if (!line.length) return;
+    static NSString *path = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSString *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,
+                                                             NSUserDomainMask, YES).firstObject;
+        path = [docs stringByAppendingPathComponent:@"terminus-live.log"];
+        [@"" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    });
+    NSString *entry = [NSString stringWithFormat:@"%@ %@\n",
+        [NSDateFormatter localizedStringFromDate:NSDate.date
+                                   dateStyle:NSDateFormatterNoStyle
+                                   timeStyle:NSDateFormatterMediumStyle], line];
+    pthread_mutex_lock(&gLiveLogLock);
+    FILE *f = fopen(path.UTF8String, "a");
+    if (f) {
+        fwrite(entry.UTF8String, 1, entry.length, f);
+        fflush(f);
+        fclose(f);
+    }
+    pthread_mutex_unlock(&gLiveLogLock);
+    NSLog(@"[terminus] %@", line);
+}
 
 static NSString *SystemValue(const char *name)
 {
@@ -92,6 +121,7 @@ static NSString *SystemValue(const char *name)
 
 - (void)appendNow:(NSString *)line
 {
+    LiveLogWrite(line);
     self.output.text = [self.output.text stringByAppendingFormat:@"%@\n", line];
     [self.output scrollRangeToVisible:NSMakeRange(self.output.text.length, 0)];
 }
@@ -114,17 +144,9 @@ static NSString *SystemValue(const char *name)
 
 - (void)appendLog:(NSString *)line
 {
-    if (!line.length) return;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [self.pendingLogs addObject:line];
-        if (self.logFlushPending) return;
-        self.logFlushPending = YES;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC),
-                       dispatch_get_main_queue(), ^{
-            self.logFlushPending = NO;
-            [self flushLogs];
-        });
-    });
+    // Realtime: write to Documents/terminus-live.log and NSLog immediately
+    // (no 250ms UI batching), so logs survive a panic or abrupt kill.
+    [self append:line];
 }
 
 - (void)appendStage:(NSString *)title

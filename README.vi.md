@@ -90,3 +90,13 @@ A13/H12: hwxCPUSubtype 3, planes 235/236 + 91/92, exactBindVectorOffset 0x160,
 ⚠️ Vẫn **chưa validate trên phần cứng**: cần bấm `RUN TESTS` trên iPhone12,5
 `24A437` để kiểm tra đọc/ghi 8 byte + restore + 128 lần đọc sau ANE + `krw_deinit`.
 Có nguy cơ kernel panic trên máy thật (chỉ chạy trên máy mình sở hữu).
+
+## Cập nhật 2026-12-26: realtime logs (v0.3) 📝
+
+`src/main.m`: mỗi dòng log giờ ghi **ngay lập tức** (bỏ batch 250ms) vào
+`Documents/terminus-live.log` (`fopen("a") + fflush`, có mutex) **và** `NSLog`
+với prefix `[terminus]`, nên vẫn còn lại nếu app panic/kernel panic giữa chừng.
+Có thể đọc file qua RSD/house_arrest hoặc syslog realtime khi máy về mạng lab.
+
+Build v0.3: `Terminus-iphone12,5-24A437-unsigned.ipa` 240,712 byte (ldid,
+không mobileprovision, kèm 7 `.hwx` + profile `iphone12,5-24A437`).
