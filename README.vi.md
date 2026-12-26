@@ -100,3 +100,13 @@ Có thể đọc file qua RSD/house_arrest hoặc syslog realtime khi máy về 
 
 Build v0.3: `Terminus-iphone12,5-24A437-unsigned.ipa` 240,712 byte (ldid,
 không mobileprovision, kèm 7 `.hwx` + profile `iphone12,5-24A437`).
+
+## v0.4: link thẳng libcompression + script ký distribution 🔗
+
+- Bỏ `dlopen` stub trong bản build Termux: `xct-build/build.sh` compile bằng xct rồi
+  **relink thủ công với `-lcompression`** → LC_LOAD_DYLIB có `/usr/lib/libcompression.dylib`
+  (kiểm tra bằng parser load command), không còn phụ thuộc `dlopen` khi chạy.
+- Thêm `xct-build/sign-dist.sh DIST.p12 PASS DIST.mobileprovision [bundle-id] [out.ipa]`:
+  giải mã mobileprovision bằng `openssl cms`, tạo entitlements đúng (application-identifier
+  = TEAMID.bundle-id, keychain-access-groups wildcard), **buộc `get-task-allow=false`**
+  (bắt buộc cho cert distribution), rồi ký zsign.
