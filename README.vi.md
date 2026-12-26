@@ -69,3 +69,24 @@ kernel_sha256: e91b98eec3d39a3844d6cab07dfcf38fd5f3917b65b7205836e5461f233166c6
 - xác thực read/write/restore + cleanup trên phần cứng `iPhone12,5 / 24A437`
 
 => Chưa thêm entry nào vào `sources/krw/target_profile.m`; hardware chưa bị chạm.
+
+## Cập nhật 2026-12-26: profile đầy đủ + IPA v0.2 🧩
+
+Từ kernelcache thật `24A437` đã tải, bổ sung các field còn thiếu bằng invariant
+nhất quán trên cả 7 profile có sẵn + section `__DATA,__bss` thật:
+```
+__DATA,__bss end = 0xfffffff00ad68cc8 → scratchBase = 0xfffffff00ad69000, size 0x3000
+  (kết thúc đúng tại __BOOTDATA 0xfffffff00ad6c000)
+bulkRead* delta (giống hệt mọi profile): control+0xf0, data+0x29c,
+  ackControl+0x28, ackData+0x1a0; flavor/count 3/4, ack 5/12
+A13/H12: hwxCPUSubtype 3, planes 235/236 + 91/92, exactBindVectorOffset 0x160,
+  templates read_h12_template / write_max_template / write_exact6_template /
+  zero_h12_template (khớp iphone12,1/12,3/12,8)
+```
+Đã thêm entry `iphone12,5-24A437` vào `sources/krw/target_profile.m`;
+`python3 tests/audit_static.py` → **PASS**. Rebuild IPA unsigned v0.2
+(240,064 byte, đã embed chuỗi `iphone12,5-24A437`, kèm 7 `.hwx`, không mobileprovision).
+
+⚠️ Vẫn **chưa validate trên phần cứng**: cần bấm `RUN TESTS` trên iPhone12,5
+`24A437` để kiểm tra đọc/ghi 8 byte + restore + 128 lần đọc sau ANE + `krw_deinit`.
+Có nguy cơ kernel panic trên máy thật (chỉ chạy trên máy mình sở hữu).
