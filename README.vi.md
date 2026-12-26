@@ -110,3 +110,12 @@ không mobileprovision, kèm 7 `.hwx` + profile `iphone12,5-24A437`).
   giải mã mobileprovision bằng `openssl cms`, tạo entitlements đúng (application-identifier
   = TEAMID.bundle-id, keychain-access-groups wildcard), **buộc `get-task-allow=false`**
   (bắt buộc cho cert distribution), rồi ký zsign.
+
+## v0.5: fix màn hình đen (Info.plist thiếu scene manifest) 📱
+
+Nguyên nhân: `xct build` sinh Info.plist tối giản (không có `UIApplicationSceneManifest`),
+nên `TerminusSceneDelegate` không được gọi → không tạo `UIWindow` → app mở ra đen xì.
+Thêm `xct-build/package.sh`: merge `src/info.plist` gốc của Terminus với Info.plist
+xct (giữ key DT*/MinimumOSVersion), set CFBundleExecutable=Terminus, bundle-id, đủ
+`UIApplicationSceneManifest`/`UIFileSharingEnabled`..., copy 7 `.hwx`, ldid -S và
+đóng IPA. `build.sh` và `sign-dist.sh` đều gọi `package.sh`.

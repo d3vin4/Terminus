@@ -32,16 +32,7 @@ plistlib.dump(ent, open(sys.argv[2], "wb"), fmt=plistlib.FMT_XML)
 print("bundle:", ent.get("application-identifier"), "get-task-allow:", ent["get-task-allow"])
 PY
 
-rm -rf "$TMP/stage" && mkdir -p "$TMP/stage/Payload"
-cp -R "$ROOT/work/build/out/src.app" "$TMP/stage/Payload/Terminus.app"
-mv "$TMP/stage/Payload/Terminus.app/src" "$TMP/stage/Payload/Terminus.app/Terminus"
-cp "$ROOT/../resources/"*.hwx "$TMP/stage/Payload/Terminus.app/"
-python3 - "$TMP/stage/Payload/Terminus.app/Info.plist" "$BUNDLE" <<'PY'
-import plistlib, sys
-p = sys.argv[1]; d = plistlib.load(open(p, "rb"))
-d["CFBundleExecutable"] = "Terminus"; d["CFBundleIdentifier"] = sys.argv[2]
-d["CFBundleName"] = "Terminus"; d["CFBundleDisplayName"] = "Terminus"
-plistlib.dump(d, open(p, "wb"))
-PY
-"$ZS" -k "$P12" -p "$PASSWORD" -m "$PROV" -b "$BUNDLE" -e "$TMP/ent.plist" -o "$OUT" "$TMP/stage" >/dev/null 2>&1
+rm -rf "$TMP/out.ipa"
+"$ROOT/package.sh" "$BUNDLE" "$TMP/out.ipa" >/dev/null
+"$ZS" -k "$P12" -p "$PASSWORD" -m "$PROV" -b "$BUNDLE" -e "$TMP/ent.plist" -o "$OUT" "$ROOT/stage" >/dev/null 2>&1
 echo "signed -> $OUT ($(wc -c < "$OUT") bytes)"

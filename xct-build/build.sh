@@ -16,4 +16,5 @@ clang++ -target arm64-apple-ios14.0 -isysroot "$SDK" -fuse-ld=lld -O0 \
   -Qunused-arguments work/build/obj/*.o \
   -o work/build/out/src.app/src -lcompression
 ldid -S work/build/out/src.app/src
+"$ROOT/package.sh" "${BUNDLE_ID:-com.xct.probe2}" "$ROOT/../Terminus-iphone12,5-24A437-unsigned.ipa"
 echo "linked $(wc -c < work/build/out/src.app/src) bytes"
