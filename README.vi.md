@@ -1,0 +1,71 @@
+# Terminus — ghi chú tiếng Việt 🩷
+
+Repo gốc: [`Revealer-team/Terminus`](https://github.com/Revealer-team/Terminus) (GPL-3.0, có ngoại lệ cho Dopamine). Đã lưu tại `~/why/Terminus/`.
+
+## Nó là gì nè
+
+**Primitive kernel read/write trên Apple Neural Engine (ANE)** cho **iOS 27.0 → 27.2.1**, A13 → A20 Pro (iPhone 11 → iPhone Duo). iOS 26.x / 18.x không dính, Apple vá ở **iOS 27.3 beta 1 (`24C5037i`)**.
+
+- Lỗi: HWX parser của ANE tin `plane ID` từ property `0x581` của `PlanarMap` dù chỉ hợp lệ 0..3, rồi dùng số đó làm index vào bảng stack/heap tạm → OOB read/write 32-bit.
+- Terminus xếp HWX graph hợp lệ để biến các write lệch thành kernel store có kiểm soát, kết hợp đường copyout nhân để có r/w.
+- Cơ chế ổn định (một số target): `krw_init` dùng ANE tìm app socket + kernel address cùng trang vật lý với 1 trang app 16 KiB bị lock, dựng `mbuf` giả và trỏ tail receive queue của kernel vào đó; sau đó `recv(MSG_PEEK)` / `send` đọc/ghi tối đa 8 byte mỗi lần tới kernel address do caller truyền (mỗi lần ≤ 1MiB, có readback + restore khi lỗi). `krw_deinit` khôi phục queue và unlock trang.
+- **KASLR slide**: resolver duy nhất dùng LZFSE `bvxn` truncated làm sandboxed compressed-file read trả về trang kernel stack chưa khởi tạo, rồi vote saved return addresses vào kernelcache tải đúng machine/build từ Apple (vendored `libgrabkernel2`), cần ≥12 địa chỉ khác nhau và gấp đôi runner-up. Lỗi LZFSE này cũng vá ở 27.3.
+
+## Quan hệ với mục tiêu CoreTrust / TrollStore 🧩
+
+Đây là mảnh ghép **kernel r/w** mà dự án `~/why/iuCoreTrust` đang thiếu (trước đó chỉ có M2Scaler DMA OOB trong allocation, 0 victim hit, bị guard page 16 KB chặn; chưa có kernel r/w hay PPL bypass). Với kernel r/w trên bản 27.0–27.2.1, lý thuyết mở đường tới trust cache / AMFI / code-signing bypass → TrollStore, nhưng:
+
+- **`Terminus` KHÔNG tự có PPL bypass hay CoreTrust bypass**: nó là primitive r/w, phần tiếp theo (PPL, trust cache, install IPA lâu dài) vẫn phải tự làm và chưa có bằng chứng ở đây.
+- **Profile gắn chặt machine + build**, không mang sang máy/build khác. Bảng trong `sources/krw/target_profile.m`, và `device_profiles/` chỉ là证据 dẫn xuất, không phải config runtime.
+
+## Đối chiếu máy lab hiện tại 📱
+
+Máy lab: **iPhone12,5 (iPhone 11 Pro Max), A13, iOS 27.0 `24A437`** — nằm trong khoảng iOS dính lỗi (27.0–27.2.1), **nhưng KHÔNG có profile** trong `device_profiles/`:
+
+```
+iphone12,1-24b156.json   iphone12,1-24c65.json
+iphone12,3-24b156.json   iphone12,8-24b156.json
+iphone19,2-24a446.json   iphone19,4-24a94425.json   iphone19,4-24c65.json
+```
+
+Demo chỉ chạy được trên iPhone SE 2 (`iPhone12,8` / `24B156`) và iPhone Duo (`iPhone19,4` / `24A94425`, `arm64e.x1`); các cặp machine/build khác fail trước `krw_init`. Muốn thử trên iPhone12,5 `24A437` phải **derive profile mới** (địa chỉ kernel, scratch/copyout layout, ANE subtype + plane geometry, xác thực read/write/cleanup trên phần cứng) → việc lớn, không phải đổi 1 dòng config.
+
+## File chính
+
+- `sources/krw/krw.h` — public API (`krw_init`, `krw_kreadbuf`, `krw_kwritebuf`, `krw_deinit`)
+- `sources/krw/target_profile.m` — bảng target đang active
+- `device_profiles/` — hồ sơ dẫn xuất theo machine/build
+- `demo/` — demo RemoteCall tới SpringBoard (cài overlay animations)
+- `tools/` — profile/model-building helpers
+- `readme.md` — tài liệu gốc tiếng Anh
+
+## Tiến trình derive profile `iphone12,5-24A437` (2026-12-26) 🧪
+
+Đã lấy **kernelcache thật** của `iPhone12,3,iPhone12,5_27.0_24A437_Restore.ipsw` mà không
+tải cả gói 10.9 GB: `tools/fetch_kernelcache_range.py` đọc Zip64 central directory +
+HTTP Range để kéo riêng `kernelcache.release.iphone12` (21,798,499 byte, IM4P+bvx2),
+giải nén LZFSE → `work/kernelcache.raw.iphone12,5-24A437` (67,584,000 byte, Mach-O
+fileset `cffaedfe`). (`ipsw` CLI gốc crash `SIGSYS faccessat2` trên Android seccomp.)
+
+Chạy `tools/target_profile.py` sinh **`device_profiles/iphone12,5-24A437.json`**
+(`status: candidate`, `templates_validated: false`):
+```
+ane_interface: com.apple.driver.AppleH11ANEInterface
+static_kernel_base: 0xfffffff00700c000   image_size: 0x3fb4000
+trace_ring_base: 0xfffffff00af7ea00      trace_ring_counter: 0xfffffff00af96a00
+text_exec_base: 0xfffffff00a174000       text_exec_probe_size: 0x100000
+host_vm_info64_control_base: 0xfffffff00ac9c0f0
+host_vm_info64_data_base: 0xfffffff00ad29650
+host_stats_variant: umull @ 0xfffffff00a1be61c
+kernel_sha256: e91b98eec3d39a3844d6cab07dfcf38fd5f3917b65b7205836e5461f233166c6
+```
+
+**Còn thiếu để thành profile chạy được** (KHÔNG đoán bằng offset tương đối vì dễ panic):
+- `scratchBase` / `scratchSize` (phải nằm trong linker padding của `__DATA`/`__BOOTDATA`/
+  `__KLDDATA`, tách khỏi trace ring)
+- `bulkReadControlBase` / `bulkReadDataBase` / ack flavor+count (slot `host_statistics64`)
+- `readSinkLowPlane` / `HighPlane`, `writeLowPlane` / `HighPlane`, `hwxCPUSubtype`,
+  `exactBindVectorOffset` và sự phù hợp của 4 HWX template trong `resources/`
+- xác thực read/write/restore + cleanup trên phần cứng `iPhone12,5 / 24A437`
+
+=> Chưa thêm entry nào vào `sources/krw/target_profile.m`; hardware chưa bị chạm.

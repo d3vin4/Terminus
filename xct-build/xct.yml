@@ -1,0 +1,9 @@
+name: Terminus
+bundle-id: com.xct.probe2
+minimum-ios: "14.0"
+frameworks:
+  - UIKit
+  - Foundation
+  - Compression
+sources: src
+resources: Resources
