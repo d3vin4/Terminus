@@ -119,3 +119,10 @@ Thêm `xct-build/package.sh`: merge `src/info.plist` gốc của Terminus với 
 xct (giữ key DT*/MinimumOSVersion), set CFBundleExecutable=Terminus, bundle-id, đủ
 `UIApplicationSceneManifest`/`UIFileSharingEnabled`..., copy 7 `.hwx`, ldid -S và
 đóng IPA. `build.sh` và `sign-dist.sh` đều gọi `package.sh`.
+
+## v0.6: fix typo SHA256 write_exact6_template 🐛
+
+Log trên máy sau khi v0.5 vào UI: `TARGET iphone12,5-24A437` → KASLR chạy → FAIL
+`template write_exact6_template identity mismatch` (status -4). Nguyên nhân: entry
+profile gõ nhầm SHA256 của `write_exact6_template.hwx` (thiếu `c7`: `...79c7ad...`
+thay vì `...79c7c7ad...`). Đã sửa khớp sha thật của `resources/write_exact6_template.hwx`.

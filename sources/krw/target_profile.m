@@ -580,7 +580,7 @@ static const KRWTargetProfile kProfiles[] = {
         .exactWriteTemplate = "write_exact6_template",
         .exactWriteTemplateSize = 81920,
         .exactWriteTemplateSHA256 =
-            "8c176a4379c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
+            "8c176a4379c7c7ad30558ba5452c3f1f573f7b3bb430ddff48ae14a08cc8b636",
         .zeroTemplate = "zero_h12_template",
         .zeroTemplateSize = 65536,
         .zeroTemplateSHA256 =
