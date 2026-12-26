@@ -49,6 +49,7 @@ static NSString *SystemValue(const char *name)
 @interface TerminusViewController : UIViewController
 @property(nonatomic) UITextView *output;
 @property(nonatomic) UIButton *runButton;
+@property(nonatomic) UIButton *clipboardButton;
 @property(nonatomic) NSMutableArray<NSString *> *pendingLogs;
 @property(nonatomic) BOOL logFlushPending;
 @property(nonatomic) BOOL running;
@@ -90,7 +91,23 @@ static NSString *SystemValue(const char *name)
     [self.runButton addTarget:self action:@selector(run)
              forControlEvents:UIControlEventTouchUpInside];
 
+    self.clipboardButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.clipboardButton.translatesAutoresizingMaskIntoConstraints = NO;
+    self.clipboardButton.backgroundColor = UIColor.darkGrayColor;
+    self.clipboardButton.tintColor = UIColor.whiteColor;
+    self.clipboardButton.titleLabel.font = [UIFont monospacedSystemFontOfSize:14
+                                                               weight:UIFontWeightSemibold];
+    [self.clipboardButton setTitle:@"COPY ALL LOGS" forState:UIControlStateNormal];
+    [self.clipboardButton addTarget:self action:@selector(copyAllLogs)
+              forControlEvents:UIControlEventTouchUpInside];
+
+    UITapGestureRecognizer *doubleTap =
+        [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(copyAllLogs)];
+    doubleTap.numberOfTapsRequired = 2;
+    [self.output addGestureRecognizer:doubleTap];
+
     [self.view addSubview:self.output];
+    [self.view addSubview:self.clipboardButton];
     [self.view addSubview:self.runButton];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
@@ -99,7 +116,12 @@ static NSString *SystemValue(const char *name)
                                                   constant:12],
         [self.output.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor
                                                    constant:-12],
-        [self.output.bottomAnchor constraintEqualToAnchor:self.runButton.topAnchor],
+        [self.output.bottomAnchor constraintEqualToAnchor:self.clipboardButton.topAnchor],
+        [self.clipboardButton.leadingAnchor constraintEqualToAnchor:self.output.leadingAnchor],
+        [self.clipboardButton.trailingAnchor constraintEqualToAnchor:self.output.trailingAnchor],
+        [self.clipboardButton.bottomAnchor constraintEqualToAnchor:self.runButton.topAnchor
+                                                     constant:-8],
+        [self.clipboardButton.heightAnchor constraintEqualToConstant:40],
         [self.runButton.leadingAnchor constraintEqualToAnchor:self.output.leadingAnchor],
         [self.runButton.trailingAnchor constraintEqualToAnchor:self.output.trailingAnchor],
         [self.runButton.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor
@@ -117,6 +139,17 @@ static NSString *SystemValue(const char *name)
     }
     self.autoStarted = YES;
     [self run];
+}
+
+- (void)copyAllLogs
+{
+    NSString *text = self.output.text ?: @"";
+    UIPasteboard.generalPasteboard.string = text;
+    [self.clipboardButton setTitle:@"COPIED ALL LOGS" forState:UIControlStateNormal];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1200 * NSEC_PER_MSEC),
+                   dispatch_get_main_queue(), ^{
+        [self.clipboardButton setTitle:@"COPY ALL LOGS" forState:UIControlStateNormal];
+    });
 }
 
 - (void)appendNow:(NSString *)line

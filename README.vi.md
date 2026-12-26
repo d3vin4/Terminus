@@ -126,3 +126,15 @@ Log trên máy sau khi v0.5 vào UI: `TARGET iphone12,5-24A437` → KASLR chạy
 `template write_exact6_template identity mismatch` (status -4). Nguyên nhân: entry
 profile gõ nhầm SHA256 của `write_exact6_template.hwx` (thiếu `c7`: `...79c7ad...`
 thay vì `...79c7c7ad...`). Đã sửa khớp sha thật của `resources/write_exact6_template.hwx`.
+
+## v0.7: Copy All Logs + đổi H12 sidecar → H11 subtype 7 🔁
+
+Log trên máy (24A437) đi được rất xa: KASLR slide 0x41ed4000 PASS, EXACT_SCRATCH
+READY, `KRW_API INIT ready capabilities=0xbff`; fail ở bước bulk vì
+`acknowledgement cache observed 0x0` → các write ANE không ăn. Kernelcache 24A437
+báo `com.apple.driver.AppleH11ANEInterface` (không phải H12) nên đổi profile sang:
+- `hwxCPUSubtype = 7`
+- `readTemplate = read_template` (sha 40105d61...), `zeroTemplate = zero_template`
+  (sha 2b75edc7...) giống iPad16,1-24B156.
+
+UI: thêm nút **COPY ALL LOGS** + **double-tap vùng log** copy toàn bộ `output.text`.
