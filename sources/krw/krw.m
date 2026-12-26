@@ -1008,6 +1008,11 @@ static void KSLideLogToContext(void *opaque, const char *message) {
 }
 
 - (BOOL)prefersBulkProof {
+    // iPhone12,5-24A437: bulk acknowledgement-cache redirect observed zero
+    // after ANE writes; run the standard BootKC read + exact-write proof first.
+    if ([@(_profile->identifier) isEqualToString:@"iphone12,5-24A437"]) {
+        return NO;
+    }
     return UsesH12NativeReadCarrier(_profile);
 }
 

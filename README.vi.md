@@ -138,3 +138,11 @@ báo `com.apple.driver.AppleH11ANEInterface` (không phải H12) nên đổi pro
   (sha 2b75edc7...) giống iPad16,1-24B156.
 
 UI: thêm nút **COPY ALL LOGS** + **double-tap vùng log** copy toàn bộ `output.text`.
+
+## v0.8: revert H12 + chạy proof standard (bỏ bulk proof cho 24A437) 🔁
+
+v0.7 (subtype 7 + zero_template) fail sớm hơn: `zero64 ... underlying=0x13`
+("bad program image") → xác nhận 24A437 dùng H12 subtype 3 + read_h12/zero_h12
+(đã revert). Vấn đề còn lại là bulk acknowledgement-cache redirect đọc ra 0 sau
+khi ghi; tạm cho `prefersBulkProof` trả NO với `iphone12,5-24A437` để chạy proof
+standard BootKC kread + exact write trước (dễ khoanh vùng hơn).
