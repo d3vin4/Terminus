@@ -3535,6 +3535,26 @@ static void KSLideLogToContext(void *opaque, const char *message) {
             @"H12_COUNT relay=%@ aux=%@ count=0x%08x accepted=%d",
             Hex64(relay), Hex64(relay + 0x28), gateCount,
             gateCount <= 0x100]];
+        if (gateCount > 0x100 && !_readPrimeOnly) {
+            // HOST_VM_INFO64 +0x70 is the low 32 bits of the 64-bit swapins
+            // counter. On a device that has swapped, it exceeds the 0x100
+            // admission gate; zero that word in the frozen cache snapshot and
+            // re-read before failing.
+            NSError *zeroErr = nil;
+            BOOL wroteZero = [self write64MaxAtAddress:relay + 0x70 value:0
+                                                 error:&zeroErr];
+            NSData *recheck = wroteZero ? HostVMInfo64Copy(1, &hostReturn,
+                                                           &hostCount) : nil;
+            uint32_t rezeroCount = recheck ? Read32(recheck, 0x70) : gateCount;
+            [self emit:[NSString stringWithFormat:
+                @"H12_COUNT_REZERO relay=%@ wrote=%@ count=0x%08x accepted=%d %@",
+                Hex64(relay + 0x70), wroteZero ? @"yes" : @"no", rezeroCount,
+                rezeroCount <= 0x100, zeroErr.localizedDescription ?: @""]];
+            if (recheck && rezeroCount <= 0x100) {
+                relayBefore = recheck;
+                gateCount = rezeroCount;
+            }
+        }
         if (gateCount > 0x100) {
             NSError *ignored = nil;
             if (!_readPrimeOnly) {

@@ -146,3 +146,12 @@ v0.7 (subtype 7 + zero_template) fail sớm hơn: `zero64 ... underlying=0x13`
 (đã revert). Vấn đề còn lại là bulk acknowledgement-cache redirect đọc ra 0 sau
 khi ghi; tạm cho `prefersBulkProof` trả NO với `iphone12,5-24A437` để chạy proof
 standard BootKC kread + exact write trước (dễ khoanh vùng hơn).
+
+## v0.9: zero word +0x70 (swapins) trước H12 read-gate 🔧
+
+Log thật trên máy (v0.8): proof chạy tới `READ_SETUP READY`, rồi
+`H12_COUNT relay=0xfffffff04cbfd650 aux=... count=0x0004369b accepted=0`
+→ `H11 read-gate count exceeds 0x100`. `relay+0x70` là low 32-bit của `swapins`
+(64-bit) trong `vm_statistics64`; máy đã swap nhiều nên vượt gate 0x100.
+Fix: nếu gate > 0x100 thì ghi 0 vào `relay + 0x70` bằng `write64_max` rồi đọc lại
+(`H12_COUNT_REZERO`), nếu ≤ 0x100 thì tiếp tục proof.
