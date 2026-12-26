@@ -13,3 +13,5 @@ tools/model_building/inspect_desc_extended
 /xct-build/*.ipa
 *-dev.ipa
 *.mobileprovision
+/xct-build/src/
+/xct-build/Info.plist
